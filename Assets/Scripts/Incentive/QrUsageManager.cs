@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using UnityEngine;
 
@@ -10,8 +11,9 @@ public class QrUsageManager : MonoBehaviour
     {
         public string gameKey;
         public string streamingFolderName;
-        public int maxQrCount = 10000;
     }
+
+    public enum SettingsSaveResult { Saved, GameNotFound, ImageNotFound, StorageUnavailable }
 
     public static QrUsageManager Instance { get; private set; }
 
@@ -22,6 +24,8 @@ public class QrUsageManager : MonoBehaviour
     private QrUsageState storedState;
 
     public bool StorageAvailable { get; private set; }
+    public IReadOnlyList<QrReplacementMemoEntry> ReplacementHistory =>
+        storedState != null ? storedState.replacementHistory : Array.Empty<QrReplacementMemoEntry>();
 
     private void Awake()
     {
@@ -67,7 +71,7 @@ public class QrUsageManager : MonoBehaviour
         {
             var game = GetOrCreateGameState(state, setting.gameKey);
             int currentIndex = game.nextIndex;
-            if (currentIndex > setting.maxQrCount)
+            if (currentIndex == int.MaxValue)
             {
                 Debug.LogWarning($"[QrUsageManager] QR exhausted. Game={gameKey}, index={currentIndex}");
                 return false;
@@ -111,8 +115,42 @@ public class QrUsageManager : MonoBehaviour
 
     public int? GetNextIndex(string gameKey)
     {
-        return storedState?.games.Find(game =>
-            string.Equals(game.gameKey, gameKey, StringComparison.OrdinalIgnoreCase))?.nextIndex;
+        return FindStoredGame(gameKey)?.nextIndex;
+    }
+
+    public SettingsSaveResult SaveGameSettings(string gameKey, int? nextIndex, string replacementMemo)
+    {
+        var setting = FindSetting(gameKey);
+        if (setting == null || string.IsNullOrWhiteSpace(setting.streamingFolderName))
+            return SettingsSaveResult.GameNotFound;
+
+        if (nextIndex is int requestedIndex &&
+            (requestedIndex < 1 || requestedIndex == int.MaxValue ||
+                !File.Exists(GetQrPath(setting.streamingFolderName, requestedIndex))))
+        {
+            return SettingsSaveResult.ImageNotFound;
+        }
+
+        // Apply the changes to the latest state, including any QR issued since the panel opened.
+        bool saved = UpdateStoredState(state =>
+        {
+            var game = GetOrCreateGameState(state, setting.gameKey);
+            if (nextIndex.HasValue)
+                game.nextIndex = nextIndex.Value;
+            if (!string.IsNullOrWhiteSpace(replacementMemo))
+            {
+                state.replacementHistory.Add(new QrReplacementMemoEntry
+                {
+                    gameKey = setting.gameKey,
+                    savedAt = DateTime.Now.ToString("yyyy/MM/dd HH:mm:ss", CultureInfo.InvariantCulture),
+                    memo = replacementMemo
+                });
+            }
+
+            return true;
+        });
+
+        return saved ? SettingsSaveResult.Saved : SettingsSaveResult.StorageUnavailable;
     }
 
     public bool ResetGame(string gameKey)
@@ -158,10 +196,20 @@ public class QrUsageManager : MonoBehaviour
             string.Equals(setting.gameKey, gameKey, StringComparison.OrdinalIgnoreCase));
     }
 
+    private QrGameUsageState FindStoredGame(string gameKey)
+    {
+        return storedState?.games.Find(game =>
+            string.Equals(game.gameKey, gameKey, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string GetQrPath(string folderName, int index)
+    {
+        return Path.Combine(Application.streamingAssetsPath, "QR", folderName, $"qr_{index:D5}.png");
+    }
+
     private static Sprite LoadSpriteFromStreamingAssets(string folderName, int index)
     {
-        string fileName = $"qr_{index:D5}.png";
-        string fullPath = Path.Combine(Application.streamingAssetsPath, "QR", folderName, fileName);
+        string fullPath = GetQrPath(folderName, index);
 
         if (!File.Exists(fullPath))
         {
@@ -175,7 +223,7 @@ public class QrUsageManager : MonoBehaviour
             texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             if (texture.LoadImage(File.ReadAllBytes(fullPath)))
             {
-                texture.name = fileName;
+                texture.name = Path.GetFileName(fullPath);
                 return Sprite.Create(
                     texture,
                     new Rect(0, 0, texture.width, texture.height),

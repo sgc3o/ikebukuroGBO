@@ -32,10 +32,8 @@ MonoBehaviour:
   gameSettings:
   - gameKey: Memory
     streamingFolderName: Memory
-    maxQrCount: 10000
   - gameKey: Puzzle
     streamingFolderName: Puzzle
-    maxQrCount: 10000
 --- !u!4 &1473799141
 Transform:
   m_ObjectHideFlags: 0

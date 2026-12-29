@@ -20,6 +20,14 @@ public class QrStatusOverlay : MonoBehaviour
     [SerializeField] private TMP_Text statusText;
     [SerializeField] private TMP_Text lastActionText;
 
+    [Header("QR Settings")]
+    [SerializeField] private Button openSettingsButton;
+    [SerializeField] private GameObject settingsPanel;
+    [SerializeField] private QrSettingsForm memorySettings;
+    [SerializeField] private QrSettingsForm puzzleSettings;
+    [SerializeField] private ScrollRect memoHistoryScroll;
+    [SerializeField] private TMP_Text memoHistoryText;
+
     [Header("Reset Controls")]
     [SerializeField] private Button resetMemoryButton;
     [SerializeField] private Button resetPuzzleButton;
@@ -37,6 +45,12 @@ public class QrStatusOverlay : MonoBehaviour
 
         if (!visible) return;
 
+        if (memorySettings != null)
+            memorySettings.MemoSaved += RefreshMemoHistory;
+
+        if (puzzleSettings != null)
+            puzzleSettings.MemoSaved += RefreshMemoHistory;
+
         if (resetMemoryButton != null)
             resetMemoryButton.onClick.AddListener(() => ShowReset(memoryGameKey, MemoryTitle));
 
@@ -53,6 +67,66 @@ public class QrStatusOverlay : MonoBehaviour
 
         timer = Mathf.Max(0.2f, refreshInterval);
         RefreshView();
+    }
+
+    public void OpenSettings()
+    {
+        if (settingsPanel == null || settingsPanel.activeSelf) return;
+
+        settingsPanel.SetActive(true);
+        memorySettings?.Load(memoryGameKey);
+        puzzleSettings?.Load(puzzleGameKey);
+        RefreshMemoHistory();
+    }
+
+    public void CloseSettings()
+    {
+        if (settingsPanel != null)
+            settingsPanel.SetActive(false);
+
+        RefreshView();
+    }
+
+    public bool IsSettingsControl(Transform target)
+    {
+        return (openSettingsButton != null && target.IsChildOf(openSettingsButton.transform)) ||
+            (settingsPanel != null && target.IsChildOf(settingsPanel.transform));
+    }
+
+    private void RefreshMemoHistory()
+    {
+        if (memoHistoryText == null) return;
+
+        var history = QrUsageManager.Instance?.ReplacementHistory;
+        var text = new StringBuilder();
+        if (history != null)
+        {
+            for (int index = history.Count - 1; index >= 0; index--)
+            {
+                var entry = history[index];
+                if (entry == null || string.IsNullOrWhiteSpace(entry.memo)) continue;
+
+                if (text.Length > 0) text.AppendLine().AppendLine();
+                string savedAt = string.IsNullOrWhiteSpace(entry.savedAt) ? "保存日時不明" : entry.savedAt;
+                text.Append(savedAt).Append("　").AppendLine(GetMemoGameTitle(entry.gameKey));
+                text.Append(entry.memo);
+            }
+        }
+
+        memoHistoryText.text = text.Length == 0 ? "メモはまだありません。" : text.ToString();
+        if (memoHistoryScroll != null)
+        {
+            memoHistoryScroll.StopMovement();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(memoHistoryScroll.content);
+            memoHistoryScroll.verticalNormalizedPosition = 1f;
+        }
+    }
+
+    private string GetMemoGameTitle(string gameKey)
+    {
+        if (string.Equals(gameKey, memoryGameKey, StringComparison.OrdinalIgnoreCase)) return MemoryTitle;
+        if (string.Equals(gameKey, puzzleGameKey, StringComparison.OrdinalIgnoreCase)) return PuzzleTitle;
+        return gameKey;
     }
 
     private void RefreshView()

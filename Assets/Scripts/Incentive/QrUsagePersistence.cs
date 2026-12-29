@@ -68,6 +68,7 @@ public static class QrUsagePersistence
         if (state?.games == null)
             throw new InvalidDataException("Missing QR game records.");
 
+        state.replacementHistory ??= new List<QrReplacementMemoEntry>();
         var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var game in state.games)
         {
@@ -75,6 +76,17 @@ public static class QrUsagePersistence
                 game.nextIndex < 1 || !keys.Add(game.gameKey))
             {
                 throw new InvalidDataException("Invalid or duplicate QR game record.");
+            }
+
+            // Earlier builds kept one memo per game without a timestamp.
+            if (!string.IsNullOrWhiteSpace(game.replacementMemo))
+            {
+                state.replacementHistory.Insert(0, new QrReplacementMemoEntry
+                {
+                    gameKey = game.gameKey,
+                    memo = game.replacementMemo
+                });
+                game.replacementMemo = "";
             }
         }
 

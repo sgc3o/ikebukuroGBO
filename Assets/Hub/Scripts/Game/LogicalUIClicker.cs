@@ -97,10 +97,21 @@ public class LogicalUiClicker : MonoBehaviour
         var ped = new PointerEventData(es) { position = screenPos };
         var results = new List<RaycastResult>();
         raycaster.Raycast(ped, results);
+        return GetButton(results);
+    }
 
+    private Button GetButton(List<RaycastResult> results)
+    {
         foreach (var r in results)
         {
             var btn = r.gameObject.GetComponentInParent<Button>();
+            var qrOverlay = r.gameObject.GetComponentInParent<QrStatusOverlay>();
+            if (qrOverlay != null && qrOverlay.IsSettingsControl(r.gameObject.transform))
+            {
+                // The EventSystem already handles mouse clicks and text entry here.
+                return touch.useMouseDebug ? null : btn;
+            }
+
             if (btn != null) return btn;
         }
         return null;
