@@ -765,6 +765,7 @@ MonoBehaviour:
   useIntro: 0
   qrPopupCg: {fileID: 572777512}
   qrImage: {fileID: 1145441945}
+  qrUnavailableMessage: {fileID: 4720344531160950703}
   btnBackToStart: {fileID: 189826762}
   confirmPopup: {fileID: 840929353233133002}
   raycastBlockerCg: {fileID: 1930917243}
@@ -944,7 +945,8 @@ RectTransform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 4720344531160950702}
   m_Father: {fileID: 572777511}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
@@ -1782,6 +1784,42 @@ MonoBehaviour:
   m_BlockingMask:
     serializedVersion: 2
     m_Bits: 4294967295
+--- !u!1001 &3521610158049620317
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications: []
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 2f776fe2992846a6963851fc0d995b59, type: 3}
+--- !u!1001 &4720344531160950701
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1145441944}
+    m_Modifications: []
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 62ac96a20ac24ec0978b89110c666a6c, type: 3}
+--- !u!224 &4720344531160950702 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 4579729453840327725, guid: 62ac96a20ac24ec0978b89110c666a6c, type: 3}
+  m_PrefabInstance: {fileID: 4720344531160950701}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &4720344531160950703 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 202520699349036304, guid: 62ac96a20ac24ec0978b89110c666a6c, type: 3}
+  m_PrefabInstance: {fileID: 4720344531160950701}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -1789,3 +1827,4 @@ SceneRoots:
   - {fileID: 1804119250}
   - {fileID: 577460869}
   - {fileID: 4265721125957407662}
+  - {fileID: 3521610158049620317}

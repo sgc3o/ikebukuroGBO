@@ -36,8 +36,7 @@ public class QrResetConfirmPopup : MonoBehaviour
                 $"<b><{gameName}></b>\n" +
                 "本当にリセットしますか？\n" +
                 "・次回表示されるQR番号は 1 に戻ります\n" +
-                "・本日のカウントはリセットされます\n" +
-                "・この操作は記録に残ります";
+                "・本日のカウントはリセットされます";
         }
 
         if (canvasGroup != null)

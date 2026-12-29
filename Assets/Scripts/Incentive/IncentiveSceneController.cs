@@ -17,6 +17,7 @@ public class IncentiveSceneController : MonoBehaviour, IReturnConfirmOwner
     [Header("QR Popup")]
     [SerializeField] private CanvasGroup qrPopupCg;
     [SerializeField] private Image qrImage;
+    [SerializeField] private GameObject qrUnavailableMessage;
     [SerializeField] private Button btnBackToStart;
 
     [Header("Return Confirm Popup (Incentive専用)")]
@@ -27,6 +28,8 @@ public class IncentiveSceneController : MonoBehaviour, IReturnConfirmOwner
 
     [Header("ポップアップ中のIdleRecovery機能させない")]
     [SerializeField] private IdleRecoveryIncentiveGuard idleGuard;
+
+    private Sprite numberedQrSprite;
 
     private void Awake()
     {
@@ -50,8 +53,6 @@ public class IncentiveSceneController : MonoBehaviour, IReturnConfirmOwner
 
     private void Start()
     {
-        ApplyConfig();
-
         if (btnBackToStart != null)
         {
             btnBackToStart.onClick.RemoveAllListeners();
@@ -61,24 +62,37 @@ public class IncentiveSceneController : MonoBehaviour, IReturnConfirmOwner
         StartCoroutine(RunFlow());
     }
 
-    private void ApplyConfig()
+    private void ShowQrPopup()
     {
-        if (config == null) return;
-
-        Sprite sprite = QrUsageManager.Instance.GetNextQrSprite(config.gameKey);
-
+        var manager = QrUsageManager.Instance;
+        bool hasQr = false;
         if (qrImage != null)
         {
-            if (sprite != null)
-            {
-                qrImage.sprite = sprite;
-            }
-            else if (config.qrSprite != null)
-            {
-                // 念のためのフォールバック
-                qrImage.sprite = config.qrSprite;
-            }
+            if (config != null && manager != null && qrPopupCg != null)
+                numberedQrSprite = manager.GetNextQrSprite(config.gameKey);
+
+            qrImage.sprite = numberedQrSprite != null ? numberedQrSprite : config?.qrSprite;
+            hasQr = qrImage.sprite != null;
+            qrImage.enabled = hasQr;
         }
+
+        if (qrUnavailableMessage != null)
+            qrUnavailableMessage.SetActive(!hasQr);
+
+        ShowCg(qrPopupCg, true);
+        if (manager != null && config != null && qrPopupCg != null &&
+            hasQr && qrImage.isActiveAndEnabled)
+        {
+            manager.RecordDisplay(config.gameKey);
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (numberedQrSprite == null) return;
+
+        Destroy(numberedQrSprite.texture);
+        Destroy(numberedQrSprite);
     }
 
     private IEnumerator RunFlow()
@@ -88,7 +102,7 @@ public class IncentiveSceneController : MonoBehaviour, IReturnConfirmOwner
             if (introRoot != null) introRoot.SetActive(false);
             if (raycastBlockerCg != null) ShowCg(raycastBlockerCg, false);
 
-            ShowCg(qrPopupCg, true);
+            ShowQrPopup();
             yield break;
         }
 
@@ -101,7 +115,7 @@ public class IncentiveSceneController : MonoBehaviour, IReturnConfirmOwner
 
         if (raycastBlockerCg != null) ShowCg(raycastBlockerCg, false);
 
-        ShowCg(qrPopupCg, true);
+        ShowQrPopup();
     }
 
     private IEnumerator PlayIntroVideo()

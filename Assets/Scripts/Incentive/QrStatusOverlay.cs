@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Text;
 using TMPro;
 using UnityEngine;
@@ -9,7 +8,7 @@ public class QrStatusOverlay : MonoBehaviour
 {
     [Header("Display")]
     [SerializeField] private bool showOverlay = true;
-    [SerializeField] private bool showInDevelopmentBuildOnly = false;
+    [SerializeField] private bool showInDevelopmentBuildOnly;
     [SerializeField] private float refreshInterval = 1.0f;
 
     [Header("Game Keys")]
@@ -19,63 +18,35 @@ public class QrStatusOverlay : MonoBehaviour
     [Header("UI References")]
     [SerializeField] private GameObject root;
     [SerializeField] private TMP_Text statusText;
-    [SerializeField] private Button exportNowButton;
-    [SerializeField] private TMP_Text exportNowButtonLabel;
     [SerializeField] private TMP_Text lastActionText;
-
-    [Header("Developer Tools")]
-    [SerializeField] private bool showDeveloperControls = true;
-    [SerializeField] private string developerButtonLabel = "yŠJ”­Šm”F—pzCSV‚ğ¡‚·‚®o—Í";
 
     [Header("Reset Controls")]
     [SerializeField] private Button resetMemoryButton;
     [SerializeField] private Button resetPuzzleButton;
     [SerializeField] private QrResetConfirmPopup resetPopup;
 
+    private const string MemoryTitle = "ã‚¬ã‚·ãƒ£ãƒãƒ³ãƒ¡ãƒ¢ãƒªãƒ¼ã‚²ãƒ¼ãƒ ";
+    private const string PuzzleTitle = "ãŸã¾ã”ã£ã¡ã®ã‚¬ã‚·ãƒ£ãƒãƒ³ã‹ãã‚Œã‚“ã¼";
     private float timer;
 
     private void Awake()
     {
-        bool visible = showOverlay;
-
-        if (showInDevelopmentBuildOnly && !Debug.isDebugBuild)
-        {
-            visible = false;
-        }
-
+        bool visible = showOverlay && (!showInDevelopmentBuildOnly || Debug.isDebugBuild);
         if (root != null)
-        {
             root.SetActive(visible);
-        }
 
-        if (exportNowButton != null)
-        {
-            exportNowButton.gameObject.SetActive(visible && showDeveloperControls);
-            exportNowButton.onClick.RemoveAllListeners();
-            exportNowButton.onClick.AddListener(OnClickExportNow);
-        }
-
-        if (exportNowButtonLabel != null)
-        {
-            exportNowButtonLabel.text = developerButtonLabel;
-        }
+        if (!visible) return;
 
         if (resetMemoryButton != null)
-        {
-            resetMemoryButton.onClick.AddListener(OnClickResetMemory);
-        }
+            resetMemoryButton.onClick.AddListener(() => ShowReset(memoryGameKey, MemoryTitle));
 
         if (resetPuzzleButton != null)
-        {
-            resetPuzzleButton.onClick.AddListener(OnClickResetPuzzle);
-        }
-
-        RefreshView();
+            resetPuzzleButton.onClick.AddListener(() => ShowReset(puzzleGameKey, PuzzleTitle));
     }
 
     private void Update()
     {
-        if (root != null && !root.activeSelf) return;
+        if (!showOverlay || (root != null && !root.activeInHierarchy)) return;
 
         timer -= Time.unscaledDeltaTime;
         if (timer > 0f) return;
@@ -88,182 +59,52 @@ public class QrStatusOverlay : MonoBehaviour
     {
         if (statusText == null) return;
 
-        var mgr = QrUsageManager.Instance;
-        if (mgr == null)
+        var manager = QrUsageManager.Instance;
+        if (manager == null)
         {
-            statusText.text = "QrUsageManager ‚ªŒ©‚Â‚©‚è‚Ü‚¹‚ñB";
+            statusText.text = "QRç®¡ç†ãŒè¦‹ã¤ã‹ã‚Šã¾ã›ã‚“ã€‚";
             return;
         }
 
-        var memory = mgr.GetGameStateCopy(memoryGameKey);
-        var puzzle = mgr.GetGameStateCopy(puzzleGameKey);
+        var text = new StringBuilder();
+        text.AppendLine("ã€QRè¡¨ç¤ºçŠ¶æ³ã€‘");
+        text.AppendLine($"æ—¥ä»˜: {DateTime.Today:yyyy-MM-dd}");
+        text.AppendLine();
 
-        string yesterdaySummary = ReadYesterdayCsvSummary(mgr);
+        AppendGameBlock(text, MemoryTitle, memoryGameKey, manager);
+        text.AppendLine();
+        AppendGameBlock(text, PuzzleTitle, puzzleGameKey, manager);
 
-        var sb = new StringBuilder();
+        if (!manager.StorageAvailable)
+            text.AppendLine("\nQRç•ªå·ã®ä¿å­˜å…ˆã‚’ç¢ºèªã—ã¦ãã ã•ã„ã€‚");
 
-        sb.AppendLine("yQR‰^—pî•ñz");
-        sb.AppendLine();
-        sb.AppendLine($"¡“ú: {mgr.GetTodayDate()}");
-        sb.AppendLine();
-
-        AppendGameBlock(sb, "ƒKƒVƒƒƒ|ƒ“ƒƒ‚ƒŠ[ƒQ[ƒ€", memory);
-        sb.AppendLine();
-        AppendGameBlock(sb, "‚½‚Ü‚²‚Á‚¿‚ÌƒKƒVƒƒƒ|ƒ“‚©‚­‚ê‚ñ‚Ú", puzzle);
-        sb.AppendLine();
-
-        sb.AppendLine("y‘O“úCSV—v–ñz");
-        sb.AppendLine(string.IsNullOrWhiteSpace(yesterdaySummary) ? "‘O“úCSV‚È‚µ" : yesterdaySummary);
-        sb.AppendLine();
-
-        sb.AppendLine("y•Û‘¶æz");
-        sb.AppendLine($"JSON: {mgr.GetJsonFilePath()}");
-        sb.AppendLine($"CSV : {mgr.GetCsvOutputDirectory()}");
-
-        sb.AppendLine("y–{“ú‚ÌƒŠƒZƒbƒg—š—ğz");
-        sb.AppendLine(mgr.GetTodayResetSummary());
-        sb.AppendLine();
-
-        statusText.text = sb.ToString();
+        statusText.text = text.ToString();
     }
 
-    private void AppendGameBlock(StringBuilder sb, string title, QrGameUsageState game)
+    private static void AppendGameBlock(StringBuilder text, string title, string gameKey, QrUsageManager manager)
     {
-        sb.AppendLine($"y{title}z");
-
-        if (game == null)
-        {
-            sb.AppendLine("î•ñ‚È‚µ");
-            return;
-        }
-
-        sb.AppendLine($"¡“ú‚Ì•\¦‰ñ”: {game.todayCount}");
-        sb.AppendLine($"Ÿ‰ñQR”Ô†: {game.nextIndex}");
-        sb.AppendLine($"¡“úÅŒã‚É•\¦‚µ‚½”Ô†: {game.todayEndIndex}");
+        text.AppendLine($"ã€{title}ã€‘");
+        text.AppendLine($"æœ¬æ—¥ã®è¡¨ç¤ºæšæ•°: {manager.GetTodayDisplayCount(gameKey)}");
+        string nextIndex = manager.GetNextIndex(gameKey)?.ToString() ?? "ï¼";
+        text.AppendLine($"æ¬¡å›QRç•ªå·: {nextIndex}");
     }
 
-    private string ReadYesterdayCsvSummary(QrUsageManager mgr)
-    {
-        try
-        {
-            string dir = mgr.GetCsvOutputDirectory();
-            string yesterday = DateTime.Now.AddDays(-1).ToString("yyyy-MM-dd");
-            string path = Path.Combine(dir, $"qr_daily_{yesterday}.csv");
-
-            if (!File.Exists(path))
-            {
-                return "";
-            }
-
-            string[] lines = File.ReadAllLines(path, Encoding.UTF8);
-            if (lines == null || lines.Length <= 1)
-            {
-                return "";
-            }
-
-            var sb = new StringBuilder();
-
-            foreach (string line in lines)
-            {
-                if (string.IsNullOrWhiteSpace(line)) continue;
-                if (line.StartsWith("Date,GameKey")) continue;
-                if (line.StartsWith("-")) break;
-                if (line.StartsWith("WŒv“ú")) break;
-                if (!line.Contains(",")) continue;
-
-                string[] cols = line.Split(',');
-                if (cols.Length < 6) continue;
-
-                string gameKey = cols[1].Trim();
-                string todayCount = cols[2].Trim();
-                string endIndex = cols[4].Trim();
-                string nextIndex = cols[5].Trim();
-
-                string jpName = ToJapaneseGameName(gameKey);
-                sb.AppendLine($"{jpName}: ‰ñ”={todayCount} / ÅI={endIndex} / Ÿ‰ñ={nextIndex}");
-            }
-
-            return sb.ToString().Trim();
-        }
-        catch (Exception e)
-        {
-            return $"‘O“úCSV“Ç¸”s: {e.Message}";
-        }
-    }
-
-    private void OnClickExportNow()
-    {
-        var mgr = QrUsageManager.Instance;
-        if (mgr == null)
-        {
-            SetLastAction("QrUsageManager ‚ªŒ©‚Â‚©‚è‚Ü‚¹‚ñB");
-            return;
-        }
-
-        string path = mgr.ExportTodayCsvNow();
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            SetLastAction("CSVo—Í‚É¸”s‚µ‚Ü‚µ‚½B");
-        }
-        else
-        {
-            SetLastAction($"CSVo—ÍŠ®—¹: {path}");
-        }
-
-        RefreshView();
-    }
-
-    private void SetLastAction(string message)
-    {
-        if (lastActionText != null)
-        {
-            lastActionText.text = message;
-        }
-
-        Debug.Log("[QrStatusOverlay] " + message);
-    }
-
-    private string ToJapaneseGameName(string gameKey)
-    {
-        if (string.IsNullOrWhiteSpace(gameKey)) return "•s–¾";
-
-        switch (gameKey.Trim().ToLowerInvariant())
-        {
-            case "memory":
-                return "ƒKƒVƒƒƒ|ƒ“ƒƒ‚ƒŠ[ƒQ[ƒ€";
-            case "puzzle":
-                return "‚½‚Ü‚²‚Á‚¿‚ÌƒKƒVƒƒƒ|ƒ“‚©‚­‚ê‚ñ‚Ú";
-            default:
-                return gameKey;
-        }
-    }
-
-    private void OnClickResetMemory()
+    private void ShowReset(string gameKey, string title)
     {
         if (resetPopup == null) return;
 
-        resetPopup.Show("ƒKƒVƒƒƒ|ƒ“ƒƒ‚ƒŠ[ƒQ[ƒ€", () =>
+        resetPopup.Show(title, () =>
         {
-            var ok = QrUsageManager.Instance.ResetGame(memoryGameKey);
-            SetLastAction(ok
-                ? "ƒƒ‚ƒŠ[ƒQ[ƒ€‚ÌQRg—pó‹µ‚ğƒŠƒZƒbƒg‚µ‚Ü‚µ‚½B"
-                : "ƒƒ‚ƒŠ[ƒQ[ƒ€‚ÌƒŠƒZƒbƒg‚É¸”s‚µ‚Ü‚µ‚½B");
+            var manager = QrUsageManager.Instance;
+            bool saved = manager != null && manager.ResetGame(gameKey);
+            if (lastActionText != null)
+            {
+                lastActionText.text = saved
+                    ? $"{title}ã®QRç•ªå·ã¨è¡¨ç¤ºæšæ•°ã‚’ãƒªã‚»ãƒƒãƒˆã—ã¾ã—ãŸã€‚"
+                    : $"{title}ã®ãƒªã‚»ãƒƒãƒˆã«å¤±æ•—ã—ã¾ã—ãŸã€‚";
+            }
+
             RefreshView();
         });
     }
-
-    private void OnClickResetPuzzle()
-    {
-        if (resetPopup == null) return;
-
-        resetPopup.Show("‚½‚Ü‚²‚Á‚¿‚ÌƒKƒVƒƒƒ|ƒ“‚©‚­‚ê‚ñ‚Ú", () =>
-        {
-            var ok = QrUsageManager.Instance.ResetGame(puzzleGameKey);
-            SetLastAction(ok
-                ? "‚½‚Ü‚²‚Á‚¿‚ÌƒKƒVƒƒƒ|ƒ“‚©‚­‚ê‚ñ‚Ú ‚ÌQRg—pó‹µ‚ğƒŠƒZƒbƒg‚µ‚Ü‚µ‚½B"
-                : "‚½‚Ü‚²‚Á‚¿‚ÌƒKƒVƒƒƒ|ƒ“‚©‚­‚ê‚ñ‚Ú ‚ÌƒŠƒZƒbƒg‚É¸”s‚µ‚Ü‚µ‚½B");
-            RefreshView();
-        });
-    }
-
 }
